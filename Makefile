@@ -26,10 +26,10 @@ EXECUTABLE = $(BIN_DIR)/project1.exe
 all: $(OBJ_DIR) $(BIN_DIR) $(EXECUTABLE)
 
 $(OBJ_DIR):
-	mkdir -v $@
+	mkdir -pv $@
 
 $(BIN_DIR):
-	mkdir -v $@
+	mkdir -pv $@
 
 obj/%.o: $(SRC_DIR)/%.cpp
 	$(CXX) $(CXXFLAGS) -o $@ -c $<

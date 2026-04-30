@@ -1,12 +1,20 @@
 #pragma once
 
+#include "Force.h"
 #include "Particle.h"
 
-class SpringForce {
+class SpringForce : public Force {
  public:
   SpringForce(Particle *p1, Particle * p2, double dist, double ks, double kd);
 
+  void apply() override;
   void draw();
+
+  Particle *p1() const { return m_p1; }
+  Particle *p2() const { return m_p2; }
+  double restLength() const { return m_dist; }
+  double stiffness() const { return m_ks; }
+  double damping() const { return m_kd; }
 
  private:
 
