@@ -1,12 +1,17 @@
 #pragma once
 
 #include "Particle.h"
+#include "Constraint.h"
 
-class RodConstraint {
+class RodConstraint : public Constraint{
  public:
   RodConstraint(Particle *p1, Particle * p2, double dist);
 
   void draw();
+  double get_C();
+  double get_Cdot();
+  std::vector<Particle*> get_particles();
+  std::vector<Vec2f> get_J();
 
  private:
 

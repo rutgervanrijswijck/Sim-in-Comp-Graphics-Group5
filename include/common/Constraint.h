@@ -1,9 +1,14 @@
 #pragma once
+#include <vector>
+    
 class Constraint {
 public:
-    virtual float getC() = 0;   // constraint value
-    virtual float getCdot() = 0;   // constraint derivative
-    virtual void  getJ(...) = 0;   // Jacobian row
-    virtual void  getJdot(...) = 0;  // Jacobian dot row
-    virtual void  draw() {}
-};
+    virtual ~Constraint() {}
+
+    virtual void draw() = 0;
+
+    virtual double get_C() = 0;
+    virtual double get_Cdot() = 0;
+    virtual std::vector<Particle*> get_particles() = 0;
+    virtual std::vector<Vec2f> get_J() = 0;
+};  

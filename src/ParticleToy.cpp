@@ -6,16 +6,21 @@
 #include "RodConstraint.h"
 #include "CircularWireConstraint.h"
 #include "imageio.h"
+#include "GravityForce.h"
+
+#include "Force.h"
+#include "Constraint.h"
 
 #include <vector>
 #include <stdlib.h>
 #include <stdio.h>
 #include <GL/glut.h>
+#include <math.h>
 
 /* macros */
 
 /* external definitions (from solver) */
-extern void simulation_step( std::vector<Particle*> pVector, float dt );
+extern void simulation_step(std::vector<Particle*> pVector, std::vector<Force*> forces, std::vector<Constraint*> constraints,float dt,int integrator);
 
 /* global variables */
 
@@ -24,6 +29,8 @@ static float dt, d;
 static int dsim;
 static int dump_frames;
 static int frame_number;
+int current_integrator = 0; // 0: Euler, 1: Mid-point, 2: RK4
+int current_scene = 0; //0: Rod, 1: Cloth
 
 // static Particle *pList;
 static std::vector<Particle*> pVector;
@@ -36,10 +43,14 @@ static int mouse_shiftclick[3];
 static int omx, omy, mx, my;
 static int hmx, hmy;
 
-static SpringForce * delete_this_dummy_spring = NULL;
-static RodConstraint * delete_this_dummy_rod = NULL;
-static CircularWireConstraint * delete_this_dummy_wire = NULL;
+//static SpringForce * delete_this_dummy_spring = NULL;
+//static RodConstraint * delete_this_dummy_rod = NULL;
+//static CircularWireConstraint * delete_this_dummy_wire = NULL;
+static std::vector<Force*> forces;
+static std::vector<Constraint*> constraints;
 
+static Particle* mouse_particle = NULL;
+static SpringForce* mouse_spring = NULL;
 
 /*
 ----------------------------------------------------------------------
@@ -50,18 +61,17 @@ free/clear/allocate simulation data
 static void free_data ( void )
 {
 	pVector.clear();
-	if (delete_this_dummy_rod) {
-		delete delete_this_dummy_rod;
-		delete_this_dummy_rod = NULL;
+
+	for (int i = 0; i < forces.size(); i++) {
+		delete forces[i];
 	}
-	if (delete_this_dummy_spring) {
-		delete delete_this_dummy_spring;
-		delete_this_dummy_spring = NULL;
+	forces.clear();
+
+	for (int i = 0; i < constraints.size(); i++) {
+		delete constraints[i];
 	}
-	if (delete_this_dummy_wire) {
-		delete delete_this_dummy_wire;
-		delete_this_dummy_wire = NULL;
-	}
+	constraints.clear();
+
 }
 
 static void clear_data ( void )
@@ -75,22 +85,84 @@ static void clear_data ( void )
 
 static void init_system(void)
 {
-	const double dist = 0.2;
-	const Vec2f center(0.0, 0.0);
-	const Vec2f offset(dist, 0.0);
 
-	// Create three particles, attach them to each other, then add a
-	// circular wire constraint to the first.
-
-	pVector.push_back(new Particle(center + offset));
-	pVector.push_back(new Particle(center + offset + offset));
-	pVector.push_back(new Particle(center + offset + offset + offset));
+	pVector.clear();
+	forces.clear();
+	constraints.clear();
 	
-	// You shoud replace these with a vector generalized forces and one of
-	// constraints...
-	delete_this_dummy_spring = new SpringForce(pVector[0], pVector[1], dist, 1.0, 1.0);
-	delete_this_dummy_rod = new RodConstraint(pVector[1], pVector[2], dist);
-	delete_this_dummy_wire = new CircularWireConstraint(pVector[0], center, dist);
+	if (current_scene == 0) {
+		const double dist = 0.2;
+		const Vec2f center(0.0, 0.0);
+		const Vec2f offset(dist, 0.0);
+
+		// Create three particles, attach them to each other, then add a
+		// circular wire constraint to the first.
+
+		pVector.push_back(new Particle(center + offset));
+		pVector.push_back(new Particle(center + offset + offset));
+		pVector.push_back(new Particle(center + offset + offset + offset));
+		//pVector.push_back(new Particle(center + offset + offset + offset + offset));
+
+		// You shoud replace these with a vector generalized forces and one of
+		// constraints...
+		forces.push_back(new SpringForce(pVector[0], pVector[1], dist, 10.0, 1.0));
+		forces.push_back(new GravityForce(pVector, Vec2f(0.0, -0.5)));
+
+		constraints.push_back(new RodConstraint(pVector[1], pVector[2], dist));
+		constraints.push_back(new CircularWireConstraint(pVector[0], center, dist));
+	}
+	else if (current_scene == 1) {
+
+		int width = 10;
+		int height = 10;
+		float dist = 0.1f;
+		float start_x = -0.45f;
+		float start_y = 0.8f;
+
+		for (int y = 0; y < height; y++) {
+			for (int x = 0; x < width; x++) {
+				Particle* p = new Particle(Vec2f(start_x + x * dist, start_y - y * dist));
+				p->m_Mass = 1.0f;
+				pVector.push_back(p);
+			}
+		}
+
+		for (int x = 0; x < width; x++) {
+			pVector[x]->m_Mass = 1000000.0f;
+		}
+
+		float ks = 800.0f;
+		float kd = 20.0f; 
+
+		for (int y = 0; y < height; y++) {
+			for (int x = 0; x < width; x++) {
+				int index = y * width + x;
+
+				if (x < width - 1) {
+					forces.push_back(new SpringForce(pVector[index], pVector[index + 1], dist, ks, kd));
+				}
+				if (y < height - 1) {
+					forces.push_back(new SpringForce(pVector[index], pVector[index + width], dist, ks, kd));
+				}
+
+				if (x < width - 1 && y < height - 1) {
+					forces.push_back(new SpringForce(pVector[index], pVector[index + width + 1], dist * 1.414f, ks, kd));
+				}
+				if (x > 0 && y < height - 1) {
+					forces.push_back(new SpringForce(pVector[index], pVector[index + width - 1], dist * 1.414f, ks, kd));
+				}
+
+				if (x < width - 2) {
+					forces.push_back(new SpringForce(pVector[index], pVector[index + 2], dist * 2.0f, ks, kd));
+				}
+				if (y < height - 2) {
+					forces.push_back(new SpringForce(pVector[index], pVector[index + width * 2], dist * 2.0f, ks, kd));
+				}
+			}
+		}
+
+		forces.push_back(new GravityForce(pVector, Vec2f(0.0, -0.5)));
+	}
 }
 
 /*
@@ -147,18 +219,16 @@ static void draw_particles ( void )
 
 static void draw_forces ( void )
 {
-	// change this to iteration over full set
-	if (delete_this_dummy_spring)
-		delete_this_dummy_spring->draw();
+	for (int i = 0; i < forces.size(); i++) {
+			forces[i]->draw();
+	}
 }
 
 static void draw_constraints ( void )
 {
-	// change this to iteration over full set
-	if (delete_this_dummy_rod)
-		delete_this_dummy_rod->draw();
-	if (delete_this_dummy_wire)
-		delete_this_dummy_wire->draw();
+	for (int i = 0; i < constraints.size(); i++) {
+		constraints[i]->draw();
+	}
 }
 
 /*
@@ -216,11 +286,11 @@ GLUT callback routines
 
 static void key_func ( unsigned char key, int x, int y )
 {
-	switch ( key )
+	switch (key)
 	{
 	case 'c':
 	case 'C':
-		clear_data ();
+		clear_data();
 		break;
 
 	case 'd':
@@ -230,12 +300,39 @@ static void key_func ( unsigned char key, int x, int y )
 
 	case 'q':
 	case 'Q':
-		free_data ();
-		exit ( 0 );
+		free_data();
+		exit(0);
 		break;
 
 	case ' ':
 		dsim = !dsim;
+		break;
+	case 'e':
+	case 'E':
+		current_integrator = 0;
+		printf("Integrator switched to: Euler\n");
+		break;
+	case 'm':
+	case 'M':
+		current_integrator = 1;
+		printf("Integrator switched to: Mid-point\n");
+		break;
+	case 'r':
+	case 'R':
+		current_integrator = 2;
+		printf("Integrator switched to: Runge-Kutta 4\n");
+		break;
+	case '1':
+		current_scene = 0;
+		dsim = 0;
+		init_system();
+		printf("Scene switched to: Rod & Spring\n");
+		break;
+	case '2':
+		current_scene = 1;
+		dsim = 0;
+		init_system();
+		printf("Scene switched to: Cloth\n");
 		break;
 	}
 }
@@ -243,18 +340,65 @@ static void key_func ( unsigned char key, int x, int y )
 static void mouse_func ( int button, int state, int x, int y )
 {
 	omx = mx = x;
-	omx = my = y;
+	omy = my = y;
 
-	if(!mouse_down[0]){hmx=x; hmy=y;}
-	if(mouse_down[button]) mouse_release[button] = state == GLUT_UP;
-	if(mouse_down[button]) mouse_shiftclick[button] = glutGetModifiers()==GLUT_ACTIVE_SHIFT;
+	if (!mouse_down[0]) { hmx = x; hmy = y; }
+	if (mouse_down[button]) mouse_release[button] = state == GLUT_UP;
+	if (mouse_down[button]) mouse_shiftclick[button] = glutGetModifiers() == GLUT_ACTIVE_SHIFT;
 	mouse_down[button] = state == GLUT_DOWN;
+
+	float opengl_x = (x / (float)win_x) * 2.0f - 1.0f;
+	float opengl_y = (1.0f - y / (float)win_y) * 2.0f - 1.0f;
+
+	if (button == GLUT_LEFT_BUTTON && state == GLUT_DOWN) {
+		float min_dist = 0.15f; 
+		int closest_idx = -1;
+
+		for (size_t i = 0; i < pVector.size(); i++) {
+			float dx = pVector[i]->m_Position[0] - opengl_x;
+			float dy = pVector[i]->m_Position[1] - opengl_y;
+			float dist = sqrt(dx * dx + dy * dy);
+			if (dist < min_dist) {
+				min_dist = dist;
+				closest_idx = i;
+			}
+		}
+
+		if (closest_idx != -1) {
+			mouse_particle = new Particle(Vec2f(opengl_x, opengl_y));
+			mouse_spring = new SpringForce(mouse_particle, pVector[closest_idx], 0.0, 500.0, 20.0);
+			forces.push_back(mouse_spring);
+		}
+	}
+
+	if (button == GLUT_LEFT_BUTTON && state == GLUT_UP) {
+		if (mouse_spring != NULL) {
+			for (size_t i = 0; i < forces.size(); i++) {
+				if (forces[i] == mouse_spring) {
+					forces.erase(forces.begin() + i);
+					break;
+				}
+			}
+			delete mouse_spring;
+			mouse_spring = NULL;
+			delete mouse_particle;
+			mouse_particle = NULL;
+		}
+	}
 }
 
 static void motion_func ( int x, int y )
 {
 	mx = x;
 	my = y;
+
+	if (mouse_particle != NULL) {
+		float opengl_x = (x / (float)win_x) * 2.0f - 1.0f;
+		float opengl_y = (1.0f - y / (float)win_y) * 2.0f - 1.0f;
+		mouse_particle->m_Position = Vec2f(opengl_x, opengl_y);
+		mouse_particle->m_Velocity = Vec2f(0.0, 0.0);
+		mouse_particle->m_Force = Vec2f(0.0, 0.0);
+	}
 }
 
 static void reshape_func ( int width, int height )
@@ -268,7 +412,7 @@ static void reshape_func ( int width, int height )
 
 static void idle_func ( void )
 {
-	if ( dsim ) simulation_step( pVector, dt );
+	if ( dsim ) simulation_step( pVector, forces,constraints, dt , current_integrator);
 	else        {get_from_UI();remap_GUI();}
 
 	glutSetWindow ( win_id );
