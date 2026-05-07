@@ -1,12 +1,11 @@
-// ParticleToy.cpp : Defines the entry point for the console application.
-//
-
 #include "Particle.h"
 #include "SpringForce.h"
 #include "RodConstraint.h"
 #include "CircularWireConstraint.h"
+#include "HorizontalLineConstraint.h"
 #include "imageio.h"
 #include "GravityForce.h"
+#include "WallForce.h"
 
 #include "Force.h"
 #include "Constraint.h"
@@ -30,7 +29,7 @@ static int dsim;
 static int dump_frames;
 static int frame_number;
 int current_integrator = 0; // 0: Euler, 1: Mid-point, 2: RK4
-int current_scene = 0; //0: Rod, 1: Cloth
+int current_scene = 0;		//0: Rod, 1: Cloth
 
 // static Particle *pList;
 static std::vector<Particle*> pVector;
@@ -113,6 +112,7 @@ static void init_system(void)
 	}
 	else if (current_scene == 1) {
 
+
 		int width = 10;
 		int height = 10;
 		float dist = 0.1f;
@@ -128,7 +128,7 @@ static void init_system(void)
 		}
 
 		for (int x = 0; x < width; x++) {
-			pVector[x]->m_Mass = 1000000.0f;
+			constraints.push_back(new HorizontalLineConstraint(pVector[x], start_y));
 		}
 
 		float ks = 800.0f;
@@ -162,6 +162,10 @@ static void init_system(void)
 		}
 
 		forces.push_back(new GravityForce(pVector, Vec2f(0.0, -0.5)));
+
+		forces.push_back(new WallForce(pVector, 0.9f, 5000.0f, 50.0f,false));
+		forces.push_back(new WallForce(pVector, -0.9f, 5000.0f, 50.0f,true));
+
 	}
 }
 

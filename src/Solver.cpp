@@ -92,7 +92,7 @@ void simulation_step(std::vector<Particle*> pVector, std::vector<Force*> forces,
         for (int i = 0; i < n; i++) {
             Vec2f acc = pVector[i]->m_Force / pVector[i]->m_Mass;
             pVector[i]->m_Velocity += acc * dt;
-            pVector[i]->m_Velocity *= 0.99f;
+            pVector[i]->m_Velocity *= 0.9995f;
             pVector[i]->m_Position += pVector[i]->m_Velocity * dt;
         }
     }
@@ -115,7 +115,7 @@ void simulation_step(std::vector<Particle*> pVector, std::vector<Force*> forces,
         for (int i = 0; i < n; i++) {
             Vec2f a2 = pVector[i]->m_Force / pVector[i]->m_Mass; Vec2f v2 = pVector[i]->m_Velocity;
             pVector[i]->m_Velocity = orig_vel[i] + a2 * dt;
-            pVector[i]->m_Velocity *= 0.99f;
+            pVector[i]->m_Velocity *= 0.9995f;
             pVector[i]->m_Position = orig_pos[i] + v2 * dt;
         }
     }
@@ -150,7 +150,7 @@ void simulation_step(std::vector<Particle*> pVector, std::vector<Force*> forces,
         for (int i = 0; i < n; i++) {
             a4[i] = pVector[i]->m_Force / pVector[i]->m_Mass; v4[i] = pVector[i]->m_Velocity;
             pVector[i]->m_Velocity = orig_vel[i] + (a1[i] + a2[i] * 2.0f + a3[i] * 2.0f + a4[i]) * (dt / 6.0f);
-            pVector[i]->m_Velocity *= 0.99f;
+            pVector[i]->m_Velocity *= 0.9995f;
             pVector[i]->m_Position = orig_pos[i] + (v1[i] + v2[i] * 2.0f + v3[i] * 2.0f + v4[i]) * (dt / 6.0f);
         }
     }
