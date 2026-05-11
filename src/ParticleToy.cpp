@@ -6,6 +6,7 @@
 #include "imageio.h"
 #include "GravityForce.h"
 #include "WallForce.h"
+#include "Angularspringforce.h"
 
 #include "Force.h"
 #include "Constraint.h"
@@ -167,6 +168,47 @@ static void init_system(void)
 		forces.push_back(new WallForce(pVector, -0.9f, 5000.0f, 50.0f,true));
 
 	}
+	else if (current_scene == 2) {
+    // ----- Hair simulation -----
+    const int   num_segs   = 18;
+    const float seg_length = 0.05f;
+    const float anchor_x   = 0.0f;
+    const float anchor_y   = 0.85f;
+
+    for (int i = 0; i < num_segs; ++i) {
+        Particle* p = new Particle(Vec2f(anchor_x + 0.002f * i,
+                                         anchor_y  - i * seg_length));
+        p->m_Mass = 0.4f;
+        pVector.push_back(p);
+    }
+
+    // Pin the root particle: huge mass triggers the existing
+    // force-and-velocity-zeroing hack in Solver.cpp.
+    pVector[0]->m_Mass = 1.0e6f;
+
+    // Axial springs along the strand
+    const float ks_axial = 1500.0f;
+    const float kd_axial = 8.0f;
+    for (int i = 0; i < num_segs - 1; ++i) {
+        forces.push_back(new SpringForce(pVector[i], pVector[i + 1],
+                                         seg_length, ks_axial, kd_axial));
+    }
+
+    // Angular springs at each interior particle (rest angle = pi = straight)
+    const double ks_ang = 1.2;
+    const double kd_ang = 0.05;
+    for (int i = 1; i < num_segs - 1; ++i) {
+        forces.push_back(new Angularspringforce(pVector[i - 1],
+                                                pVector[i],
+                                                pVector[i + 1],
+                                                M_PI, ks_ang, kd_ang));
+    }
+
+    forces.push_back(new GravityForce(pVector, Vec2f(0.0, -0.8)));
+
+    // Optional: a wall to bounce the tip off of
+    forces.push_back(new WallForce(pVector, -0.6f, 5000.0f, 50.0f, true));
+}
 }
 
 /*
@@ -338,6 +380,13 @@ static void key_func ( unsigned char key, int x, int y )
 		init_system();
 		printf("Scene switched to: Cloth\n");
 		break;
+
+	case '3':
+		current_scene = 2;
+		dsim = 0;
+		init_system();
+		printf("Scene switched to: Hair\n");
+		break;
 	}
 }
 
@@ -477,6 +526,8 @@ main --- main routine
 
 int main ( int argc, char ** argv )
 {
+	printf ( "\t Switch scenes with 1 (rod), 2 (cloth), 3 (hair)\n" );
+printf ( "\t Switch integrator: 'e' Euler, 'm' Mid-point, 'r' RK4\n" );
 	glutInit ( &argc, argv );
 
 	if ( argc == 1 ) {
