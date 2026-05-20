@@ -7,7 +7,7 @@ class ImplicitClothMatrix : public implicitMatrix {
 public:
     ImplicitClothMatrix(std::vector<Particle*>& particles,
                         std::vector<Force*>& forces, float h,
-giconst std::vector<bool>& pin_y)
+                        const std::vector<bool>& pin_y)
         : pVec(particles), fVec(forces), h(h), pin_y(pin_y) {}
 
     void matVecMult(double x[], double r[]) override {
