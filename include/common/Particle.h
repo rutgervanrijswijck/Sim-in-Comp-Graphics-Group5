@@ -18,6 +18,7 @@ public:
 
 	Vec2f m_Force;
 	float m_Mass;
+	 bool  m_PinY;
 
 	void clearForce() { m_Force = Vec2f(0.0, 0.0); }
 };

@@ -3,7 +3,8 @@
 #include "Constraint.h"
 #include <vector>
 #include <cmath>
-
+#include "linearSolver.h"
+#include "ImplicitClothMatrix.h"
 void compute_derivatives(std::vector<Particle*> pVector, std::vector<Force*> forces, std::vector<Constraint*> constraints) {
 
     int i;
@@ -153,24 +154,49 @@ void simulation_step(std::vector<Particle*> pVector, std::vector<Force*> forces,
             pVector[i]->m_Velocity *= 0.9995f;
             pVector[i]->m_Position = orig_pos[i] + (v1[i] + v2[i] * 2.0f + v3[i] * 2.0f + v4[i]) * (dt / 6.0f);
         }
+
     }
 
-    // Position Projection for the drift   ////commented to evaluate breaking point for each mathematical procedure
-    //for (int k = 0; k < 5; k++) {
-    //    for (int c_i = 0; c_i < constraints.size(); c_i++) {
-    //        double C = constraints[c_i]->get_C();
-    //        if (std::abs(C) < 1e-6) continue;
-    //        std::vector<Particle*> p_i = constraints[c_i]->get_particles();
-    //        std::vector<Vec2f> J_i = constraints[c_i]->get_J();
-    //        double sum = 0;
-    //        for (size_t j = 0; j < p_i.size(); j++) sum += (J_i[j][0] * J_i[j][0] + J_i[j][1] * J_i[j][1]) / p_i[j]->m_Mass;
-    //        if (sum > 1e-6) {
-    //            double lambda_p = -C / sum;
-    //            for (size_t j = 0; j < p_i.size(); j++) {
-    //                p_i[j]->m_Position[0] += (J_i[j][0] * lambda_p) / p_i[j]->m_Mass;
-    //                p_i[j]->m_Position[1] += (J_i[j][1] * lambda_p) / p_i[j]->m_Mass;
-    //            }
-    //        }
-    //    }
-    //}
+// In simulation_step, add another branch:
+else if (integrator == 3) {  // Implicit (backward) Euler
+    int n = pVector.size();
+
+    std::vector<bool> pin_y(n, false);
+    for (int i = 0; i < n; i++) pin_y[i] = pVector[i]->m_PinY;
+    // ← stray `}` removed
+
+    // Compute current forces f_n (writes into m_Force).
+    compute_derivatives(pVector, forces, /*constraints=*/{});
+
+    std::vector<double> dv(2*n, 0.0), b(2*n, 0.0), v_old(2*n, 0.0);
+    for (int i = 0; i < n; i++) {
+        v_old[2*i]   = pVector[i]->m_Velocity[0];
+        v_old[2*i+1] = pVector[i]->m_Velocity[1];
+    }
+
+    for (int i = 0; i < n; i++) {
+        b[2*i]   = dt * pVector[i]->m_Force[0];
+        b[2*i+1] = dt * pVector[i]->m_Force[1];
+    }
+    {
+        std::vector<double> jvx(2*n, 0.0);
+        for (Force* f : forces)
+            f->applyJacobian(v_old.data(), jvx.data(), dt, pVector);  // ← name fixed
+        for (int i = 0; i < 2*n; i++) b[i] += jvx[i];
+    }
+    for (int i = 0; i < n; i++) if (pin_y[i]) b[2*i+1] = 0.0;
+
+    // Solve A·dv = b
+    ImplicitClothMatrix A(pVector, forces, dt, pin_y);
+    int steps = 100;
+    ConjGrad(2*n, &A, dv.data(), b.data(), 1e-6, &steps);
+
+    // v_{n+1} = v_n + Δv ; x_{n+1} = x_n + h·v_{n+1}
+    for (int i = 0; i < n; i++) {
+        pVector[i]->m_Velocity[0] += (float)dv[2*i];
+        pVector[i]->m_Velocity[1] += (float)dv[2*i+1];
+        pVector[i]->m_Position[0] += dt * pVector[i]->m_Velocity[0];
+        pVector[i]->m_Position[1] += dt * pVector[i]->m_Velocity[1];
+    }
+}
 }

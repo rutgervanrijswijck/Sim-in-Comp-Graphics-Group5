@@ -127,6 +127,9 @@ static void init_system(void)
 				pVector.push_back(p);
 			}
 		}
+		for (int x = 0; x < width; x++) {
+        pVector[x]->m_PinY = true;
+    }
 
 		for (int x = 0; x < width; x++) {
 			constraints.push_back(new HorizontalLineConstraint(pVector[x], start_y));
@@ -387,6 +390,10 @@ static void key_func ( unsigned char key, int x, int y )
 		init_system();
 		printf("Scene switched to: Hair\n");
 		break;
+	case 'i': case 'I':
+    current_integrator = 3;
+    printf("Integrator switched to: Implicit Euler\n");
+    break;
 	}
 }
 

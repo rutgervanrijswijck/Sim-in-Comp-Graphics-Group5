@@ -39,7 +39,7 @@ std::vector<Vec2f> RodConstraint::get_J() {
     std::vector<Vec2f> j;
     double dx = m_p1->m_Position[0] - m_p2->m_Position[0];
     double dy = m_p1->m_Position[1] - m_p2->m_Position[1];
-    j.push_back(Vec2f(dx,dy));    // Particle 1
-    j.push_back(Vec2f(-dx, -dy));  // Particle 2 
+    j.push_back(Vec2f(  2* dx,2* dy));    // Particle 1
+    j.push_back(Vec2f(  -2* dx,  -2* dy));  // Particle 2 
     return j;
 }

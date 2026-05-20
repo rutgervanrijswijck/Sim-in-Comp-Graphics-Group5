@@ -9,7 +9,11 @@ class SpringForce : public Force {
 
   void draw();
   void apply();
-
+// Implicit-integration overrides
+  void applyImplicit(double* v_in, double* out, float h,
+                     const std::vector<Particle*>& particles) override;
+  void applyJacobian(double* v_in, double* out, float h,
+                             const std::vector<Particle*>& particles) override;
  private:
 
   Particle * const m_p1;   // particle 1
