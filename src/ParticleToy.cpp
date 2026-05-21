@@ -10,6 +10,7 @@
 
 #include "Force.h"
 #include "Constraint.h"
+#include "SelfCollisionForce.h"
 
 #include <vector>
 #include <stdlib.h>
@@ -91,6 +92,8 @@ static void init_system(void)
 	constraints.clear();
 	
 	if (current_scene == 0) {
+		//rod
+
 		const double dist = 0.2;
 		const Vec2f center(0.0, 0.0);
 		const Vec2f offset(dist, 0.0);
@@ -112,7 +115,7 @@ static void init_system(void)
 		constraints.push_back(new CircularWireConstraint(pVector[0], center, dist));
 	}
 	else if (current_scene == 1) {
-
+		//cloth
 
 		int width = 10;
 		int height = 10;
@@ -135,41 +138,43 @@ static void init_system(void)
 			constraints.push_back(new HorizontalLineConstraint(pVector[x], start_y));
 		}
 
-		float ks = 800.0f;
-		float kd = 20.0f; 
+		float ks_struct = 3000.0f;
+		float kd_struct = 40.0f; 
+
+		float ks_bend = 500.0f;  
+		float kd_bend = 20.0f;
 
 		for (int y = 0; y < height; y++) {
 			for (int x = 0; x < width; x++) {
 				int index = y * width + x;
 
 				if (x < width - 1) {
-					forces.push_back(new SpringForce(pVector[index], pVector[index + 1], dist, ks, kd));
+					forces.push_back(new SpringForce(pVector[index], pVector[index + 1], dist, ks_struct, kd_struct));
 				}
 				if (y < height - 1) {
-					forces.push_back(new SpringForce(pVector[index], pVector[index + width], dist, ks, kd));
+					forces.push_back(new SpringForce(pVector[index], pVector[index + width], dist, ks_struct, kd_struct));
 				}
 
 				if (x < width - 1 && y < height - 1) {
-					forces.push_back(new SpringForce(pVector[index], pVector[index + width + 1], dist * 1.414f, ks, kd));
+					forces.push_back(new SpringForce(pVector[index], pVector[index + width + 1], dist * 1.414f, ks_struct, kd_struct));
 				}
 				if (x > 0 && y < height - 1) {
-					forces.push_back(new SpringForce(pVector[index], pVector[index + width - 1], dist * 1.414f, ks, kd));
+					forces.push_back(new SpringForce(pVector[index], pVector[index + width - 1], dist * 1.414f, ks_struct, kd_struct));
 				}
 
 				if (x < width - 2) {
-					forces.push_back(new SpringForce(pVector[index], pVector[index + 2], dist * 2.0f, ks, kd));
+					forces.push_back(new SpringForce(pVector[index], pVector[index + 2], dist * 2.0f, ks_bend, kd_bend));
 				}
 				if (y < height - 2) {
-					forces.push_back(new SpringForce(pVector[index], pVector[index + width * 2], dist * 2.0f, ks, kd));
+					forces.push_back(new SpringForce(pVector[index], pVector[index + width * 2], dist * 2.0f, ks_bend, kd_bend));
 				}
 			}
 		}
 
 		forces.push_back(new GravityForce(pVector, Vec2f(0.0, -0.5)));
-
-		forces.push_back(new WallForce(pVector, 0.9f, 5000.0f, 50.0f,false));
-		forces.push_back(new WallForce(pVector, -0.9f, 5000.0f, 50.0f,true));
-
+		forces.push_back(new WallForce(pVector, 0.8f, 5000.0f, 50.0f, false));
+		forces.push_back(new WallForce(pVector, -0.8f, 5000.0f, 50.0f, true));
+		forces.push_back(new SelfCollisionForce(pVector, width, height, 0.08f, 1500.0f, 20.0f));
 	}
 	else if (current_scene == 2) {
     // ----- Hair simulation -----
@@ -426,7 +431,7 @@ static void mouse_func ( int button, int state, int x, int y )
 
 		if (closest_idx != -1) {
 			mouse_particle = new Particle(Vec2f(opengl_x, opengl_y));
-			mouse_spring = new SpringForce(mouse_particle, pVector[closest_idx], 0.0, 500.0, 20.0);
+			mouse_spring = new SpringForce(mouse_particle, pVector[closest_idx], 0.0, 10000.0, 100.0);
 			forces.push_back(mouse_spring);
 		}
 	}

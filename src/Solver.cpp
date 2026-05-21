@@ -23,8 +23,8 @@ void compute_derivatives(std::vector<Particle*> pVector, std::vector<Force*> for
         std::vector<double> b(m, 0.0);
         std::vector<double> lambda(m, 0.0);
 
-        double ks = 50.0;
-        double kd = 5.0;
+        double ks = 5000.0;
+        double kd = 100.0;
 
         for (int c_i = 0; c_i < m; c_i++) {
             double C = constraints[c_i]->get_C();
