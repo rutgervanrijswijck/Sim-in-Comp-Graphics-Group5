@@ -376,6 +376,22 @@ static void key_func ( unsigned char key, int x, int y )
 		current_integrator = 2;
 		printf("Integrator switched to: Runge-Kutta 4\n");
 		break;
+	case '+':
+		dt *= 1.05f;
+		printf("increased time step to %f\n", dt);
+		break;
+	case '=':
+		dt *= 1.20f;
+		printf("increased time step to %f\n", dt);
+		break;
+	case '-':
+		dt /= 1.20f;
+		printf("decreased time step to %f\n", dt);
+		break;
+	case '_':
+		dt /= 1.05f;
+		printf("decreased time step to %f\n", dt);
+		break;
 	case '1':
 		current_scene = 0;
 		dsim = 0;
@@ -539,7 +555,8 @@ main --- main routine
 int main ( int argc, char ** argv )
 {
 	printf ( "\t Switch scenes with 1 (rod), 2 (cloth), 3 (hair)\n" );
-printf ( "\t Switch integrator: 'e' Euler, 'm' Mid-point, 'r' RK4\n" );
+	printf ( "\t Switch integrator: 'e' Euler, 'm' Mid-point, 'r' RK4, 'i' Implicit\n" );
+	printf ( "\t Change time step with '+' and '-', (hold shift for small steps)\n" );
 	glutInit ( &argc, argv );
 
 	if ( argc == 1 ) {
