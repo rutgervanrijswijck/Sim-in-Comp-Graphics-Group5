@@ -33,6 +33,7 @@ static int dump_frames;
 static int frame_number;
 int current_integrator = 0; // 0: Euler, 1: Mid-point, 2: RK4
 int current_scene = 0;		//0: Rod, 1: Cloth
+extern int g_rod_formulation;
 
 // Timing vars
 static long long accumulated_time_us = 0;
@@ -441,6 +442,16 @@ static void key_func ( unsigned char key, int x, int y )
 	reset_profiler();
     printf("Integrator switched to: Implicit Euler\n");
     break;
+	case 'v':
+	case 'V':
+		g_rod_formulation = (g_rod_formulation == 1) ? 2 : 1;
+		if (g_rod_formulation == 1) {
+			printf("Rod Formulation: 1 (Squared Distance)\n");
+		}
+		else {
+			printf("Rod Formulation: 2 (Euclidean Distance)\n");
+		}
+		break;	
 	}
 }
 
@@ -607,6 +618,7 @@ int main ( int argc, char ** argv )
 {
 	printf ( "\t Switch scenes with 1 (rod), 2 (cloth), 3 (hair)\n" );
 	printf ( "\t Switch integrator: 'e' Euler, 'm' Mid-point, 'r' RK4, 'i' Implicit\n" );
+	printf("\t Press 'v' to toggle Rod Constraint Formulation (Scene 1)\n");
 	printf ( "\t Change time step with '+' and '-', (hold shift for small steps)\n" );
 	printf ( "\t Toggle performance profiling with 'p'\n" );
 	glutInit ( &argc, argv );

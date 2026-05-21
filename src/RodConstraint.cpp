@@ -1,45 +1,67 @@
 #include "RodConstraint.h"
 #include <GL/glut.h>
-#include <vector>
+#include <cmath>
+#include <stdio.h>
 
-RodConstraint::RodConstraint(Particle *p1, Particle * p2, double dist) :
-  m_p1(p1), m_p2(p2), m_dist(dist) {}
+int g_rod_formulation = 1;
 
-void RodConstraint::draw()
-{
-  glBegin( GL_LINES );
-  glColor3f(0.8, 0.7, 0.6);
-  glVertex2f( m_p1->m_Position[0], m_p1->m_Position[1] );   
-  glColor3f(0.8, 0.7, 0.6);
-  glVertex2f( m_p2->m_Position[0], m_p2->m_Position[1] );
-  glEnd();
+RodConstraint::RodConstraint(Particle* p1, Particle* p2, double dist) :
+    m_p1(p1), m_p2(p2), m_dist(dist) {
+}
 
+void RodConstraint::draw() {
+    glBegin(GL_LINES);
+    glColor3f(0.8, 0.7, 0.6);
+    glVertex2f(m_p1->m_Position[0], m_p1->m_Position[1]);
+    glColor3f(0.8, 0.7, 0.6);
+    glVertex2f(m_p2->m_Position[0], m_p2->m_Position[1]);
+    glEnd();
 }
 
 double RodConstraint::get_C() {
-    double dx = m_p1->m_Position[0] - m_p2->m_Position[0];
-    double dy = m_p1->m_Position[1] - m_p2->m_Position[1];
-    return (dx * dx + dy * dy) - (m_dist * m_dist);
+    Vec2f diff = m_p1->m_Position - m_p2->m_Position;
+
+    if (g_rod_formulation == 1) {
+        double dist_sq = diff[0] * diff[0] + diff[1] * diff[1];
+        return (dist_sq - m_dist * m_dist);
+    }
+    else {
+        double dist = sqrt(diff[0] * diff[0] + diff[1] * diff[1]);
+        if (dist < 1e-6) dist = 1e-6;
+        return (dist - m_dist);
+    }
 }
 
 double RodConstraint::get_Cdot() {
-    Vec2f dp = m_p1->m_Position - m_p2->m_Position;
-    Vec2f dv = m_p1->m_Velocity - m_p2->m_Velocity;
-    return 2.0 * (dp[0] * dv[0] + dp[1] * dv[1]);
+    Vec2f diff = m_p1->m_Position - m_p2->m_Position;
+    Vec2f v_diff = m_p1->m_Velocity - m_p2->m_Velocity;
+
+    if (g_rod_formulation == 1) {
+        return 2.0 * (diff[0] * v_diff[0] + diff[1] * v_diff[1]);
+    }
+    else {
+        double dist = sqrt(diff[0] * diff[0] + diff[1] * diff[1]);
+        if (dist < 1e-6) return 0.0;
+        return (diff[0] * v_diff[0] + diff[1] * v_diff[1]) / dist;
+    }
 }
 
+
 std::vector<Particle*> RodConstraint::get_particles() {
-    std::vector<Particle*> p;
-    p.push_back(m_p1);
-    p.push_back(m_p2);
-    return p;
+    return { m_p1, m_p2 };
 }
 
 std::vector<Vec2f> RodConstraint::get_J() {
-    std::vector<Vec2f> j;
-    double dx = m_p1->m_Position[0] - m_p2->m_Position[0];
-    double dy = m_p1->m_Position[1] - m_p2->m_Position[1];
-    j.push_back(Vec2f(  2* dx,2* dy));    // Particle 1
-    j.push_back(Vec2f(  -2* dx,  -2* dy));  // Particle 2 
-    return j;
+    Vec2f diff = m_p1->m_Position - m_p2->m_Position;
+
+    if (g_rod_formulation == 1) {
+        return { diff * 2.0f, diff * -2.0f };
+    }
+    else {
+        double dist = sqrt(diff[0] * diff[0] + diff[1] * diff[1]);
+        if (dist < 1e-6) return { Vec2f(0.0f, 0.0f), Vec2f(0.0f, 0.0f) }; 
+
+        Vec2f dir = diff / dist;
+        return { dir, dir * -1.0f };
+    }
 }
