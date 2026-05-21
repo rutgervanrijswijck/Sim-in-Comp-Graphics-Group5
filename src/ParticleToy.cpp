@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <GL/glut.h>
 #include <math.h>
+#include <chrono>
 
 /* macros */
 
@@ -31,6 +32,12 @@ static int dump_frames;
 static int frame_number;
 int current_integrator = 0; // 0: Euler, 1: Mid-point, 2: RK4
 int current_scene = 0;		//0: Rod, 1: Cloth
+
+// Timing vars
+static long long accumulated_time_us = 0;
+static int profiling_step_count = 0;
+const int PROFILING_INTERVAL = 10000; // Output average every x simulation steps
+static int enable_profiling = 0; // 0: off, 1: on
 
 // static Particle *pList;
 static std::vector<Particle*> pVector;
@@ -333,6 +340,11 @@ GLUT callback routines
 ----------------------------------------------------------------------
 */
 
+static void reset_profiler() {
+    accumulated_time_us = 0;
+    profiling_step_count = 0;
+}
+
 static void key_func ( unsigned char key, int x, int y )
 {
 	switch (key)
@@ -340,6 +352,7 @@ static void key_func ( unsigned char key, int x, int y )
 	case 'c':
 	case 'C':
 		clear_data();
+		reset_profiler();
 		break;
 
 	case 'd':
@@ -352,23 +365,32 @@ static void key_func ( unsigned char key, int x, int y )
 		free_data();
 		exit(0);
 		break;
-
+	case 'p':
+    case 'P':
+        enable_profiling = !enable_profiling;
+        reset_profiler();
+        printf("Performance profiling %s\n", enable_profiling ? "ENABLED" : "DISABLED");
+        break;
 	case ' ':
 		dsim = !dsim;
+		reset_profiler();
 		break;
 	case 'e':
 	case 'E':
 		current_integrator = 0;
+		reset_profiler();
 		printf("Integrator switched to: Euler\n");
 		break;
 	case 'm':
 	case 'M':
 		current_integrator = 1;
+		reset_profiler();
 		printf("Integrator switched to: Mid-point\n");
 		break;
 	case 'r':
 	case 'R':
 		current_integrator = 2;
+		reset_profiler();
 		printf("Integrator switched to: Runge-Kutta 4\n");
 		break;
 	case '+':
@@ -391,12 +413,14 @@ static void key_func ( unsigned char key, int x, int y )
 		current_scene = 0;
 		dsim = 0;
 		init_system();
+		reset_profiler();
 		printf("Scene switched to: Rod & Spring\n");
 		break;
 	case '2':
 		current_scene = 1;
 		dsim = 0;
 		init_system();
+		reset_profiler();
 		printf("Scene switched to: Cloth\n");
 		break;
 
@@ -404,10 +428,12 @@ static void key_func ( unsigned char key, int x, int y )
 		current_scene = 2;
 		dsim = 0;
 		init_system();
+		reset_profiler();
 		printf("Scene switched to: Hair\n");
 		break;
 	case 'i': case 'I':
     current_integrator = 3;
+	reset_profiler();
     printf("Integrator switched to: Implicit Euler\n");
     break;
 	}
@@ -488,11 +514,36 @@ static void reshape_func ( int width, int height )
 
 static void idle_func ( void )
 {
-	if ( dsim ) simulation_step( pVector, forces,constraints, dt , current_integrator);
-	else        {get_from_UI();remap_GUI();}
+    if ( dsim ) {
+		if ( enable_profiling ) {
+			auto start_time = std::chrono::high_resolution_clock::now();
+			simulation_step( pVector, forces, constraints, dt , current_integrator);
+			auto end_time = std::chrono::high_resolution_clock::now();
+			auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end_time - start_time).count();
+			accumulated_time_us += duration;
+			profiling_step_count++;
+			
+			if (profiling_step_count >= PROFILING_INTERVAL) {
+				double avg_time_ms = (accumulated_time_us / 1000.0) / PROFILING_INTERVAL;
+				const char* integrator_names[] = {"Euler", "Mid-point", "RK4", "Implicit"};
+				
+				printf("[Performance] %s Integrator | Avg step time: %.5f ms\n", 
+					integrator_names[current_integrator], avg_time_ms);
+				
+				accumulated_time_us = 0;
+				profiling_step_count = 0;
+			}
+		} else {
+            simulation_step( pVector, forces, constraints, dt , current_integrator);
+        }
+    }
+    else {
+        get_from_UI();
+        remap_GUI();
+    }
 
-	glutSetWindow ( win_id );
-	glutPostRedisplay ();
+    glutSetWindow ( win_id );
+    glutPostRedisplay ();
 }
 
 static void display_func ( void )
@@ -552,6 +603,7 @@ int main ( int argc, char ** argv )
 	printf ( "\t Switch scenes with 1 (rod), 2 (cloth), 3 (hair)\n" );
 	printf ( "\t Switch integrator: 'e' Euler, 'm' Mid-point, 'r' RK4, 'i' Implicit\n" );
 	printf ( "\t Change time step with '+' and '-', (hold shift for small steps)\n" );
+	printf ( "\t Toggle performance profiling with 'p'\n" );
 	glutInit ( &argc, argv );
 
 	if ( argc == 1 ) {
